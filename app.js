@@ -55,15 +55,15 @@ function eff(it,st){
 }
 function look(it){
   let best=null,n=0;const c={};
-  for(const s of stores){const o=eff(it,s);if(!o)continue;n++;c[s.id]=o;if(!best||rd(o.u)<rd(best.u))best={...o,st:s}}
-  const sp=c.spar;return {c,best,n,save:best&&sp&&best.st.id!=='spar'?(sp.u-best.u)*sp.s*(it.qty||1):0};
+  for(const s of stores){const o=eff(it,s);if(!o)continue;c[s.id]=o;if(o.old)continue;n++;if(!best||rd(o.u)<rd(best.u))best={...o,st:s}}
+  const sp=c.spar;return {c,best,n,save:best&&sp&&!sp.old&&best.st.id!=='spar'?(sp.u-best.u)*sp.s*(it.qty||1):0};
 }
 const when=o=>{const e=o.e;return o.old?'old, ended '+day(e.until):e.src==='flyer'||e.src==='other'||e.src==='own'||e.src==='shop'?(e.src==='other'||e.src==='shop'?'check price':'until '+day(e.until)):day(e.d)};
 const long=o=>{const e=o.e,en=e.until?(e.until<today()?(e.after?' The offer has ended.':' It ended on '+day(e.until)+'.'):' Valid until '+day(e.until)+'.'):'';
   return (e.src==='online'?'Online store, '+day(e.d)+'.':e.src==='web'?'Found online on '+day(e.d)+'.':e.src==='receipt'?'From a receipt, '+day(e.d)+'.':e.src==='tag'?'Seen in the store on '+day(e.d)+'.':e.src==='shop'?'From Famila’s online store in Mestre on '+day(e.d)+', so check it in the store.':e.src==='other'?'From the flyer of another store in the chain, so check it in the store.':'From the flyer for this store.')+en};
 
 /* without the comparison only Spar is shown. A Spar price is orange when another store has a current price that is better for the same amount */
-const HINT={"on": "Spar prices include member card discounts. Coop and Famila prices are for everyone. Violet is the best value for the amount you get, so a bigger pack can cost more and still win. “Check price” means it comes from another store’s flyer or online store.", "off": "Spar prices include member card discounts. Tap a price to see all stores."};
+const HINT={"on": "Spar prices include member card discounts. Coop and Famila prices are for everyone. Violet is the best value for the amount you get, so a bigger pack can cost more and still win. Offers that have ended don’t count. “Check price” means it comes from another store’s flyer or online store.", "off": "Spar prices include member card discounts. Tap a price to see all stores."};
 const elsewhere=l=>{const s=l.c.spar;return !!s&&stores.some(t=>{const o=l.c[t.id];return t.id!=='spar'&&o&&!o.old&&rd(o.u)<rd(s.u)})};
 
 /* list */
@@ -72,7 +72,7 @@ function rowHTML(id,it,l){
   const on=isOn(id,it),buy=ui.view==='buy'&&on,t=it.word||it.name,b=l.best;
   const left=buy?`<label class="tick"><input type="checkbox" id="t-${esc(id)}" data-tick="${esc(id)}" ${mine.done[id]?'checked':''} aria-label="Bought ${esc(t)}"></label>`
    :`<button class="plus" id="t-${esc(id)}" data-buy="${esc(id)}" aria-pressed="${on}" aria-label="${on?'Take off':'Put on'} the list: ${esc(t)}"><svg class="i" viewBox="0 0 24 24"><path d="${on?'M4 12l6 6L20 6':'M12 5v14M5 12h14'}"/></svg></button>`;
-  const sp=l.c.spar,hi=elsewhere(l),cells=!ui.cmp?`<div class="c${hi?' hi':''}"><b>${sp?eur(shown(sp,it).v):'–'}</b>${sp?`<span>${esc(shown(sp,it).t)}</span>`:''}${esc(sp?when(sp):'no Spar price')}${hi?'<i class="sr">, cheaper elsewhere</i>':''}</div>`:stores.filter((s,i)=>i<3||l.c[s.id]).map(s=>{const o=l.c[s.id];return `<div class="c${o&&l.n>1&&rd(o.u)===rd(b.u)?' best':''}">${esc(s.name)}<b>${o?eur(shown(o,it).v):'–'}</b>${o?`<span>${esc(shown(o,it).t)}</span>`:''}${esc(o?when(o):'no price')}</div>`}).join('');
+  const sp=l.c.spar,hi=elsewhere(l),cells=!ui.cmp?`<div class="c${hi?' hi':''}"><b>${sp?eur(shown(sp,it).v):'–'}</b>${sp?`<span>${esc(shown(sp,it).t)}</span>`:''}${esc(sp?when(sp):'no Spar price')}${hi?'<i class="sr">, cheaper elsewhere</i>':''}</div>`:stores.filter((s,i)=>i<3||l.c[s.id]).map(s=>{const o=l.c[s.id];return `<div class="c${o&&!o.old&&l.n>1&&rd(o.u)===rd(b.u)?' best':''}">${esc(s.name)}<b>${o?eur(shown(o,it).v):'–'}</b>${o?`<span>${esc(shown(o,it).t)}</span>`:''}${esc(o?when(o):'no price')}</div>`}).join('');
   return `${left}<button class="nm" id="n-${esc(id)}" data-open="${esc(id)}">${esc(t)}${(it.qty||1)>1?' × '+esc(it.qty):''}<small>${it.word?esc(it.name)+'<br>':''}${ui.cmp&&b&&l.n>1&&b.st.id!=='spar'?esc(b.st.name)+': '+esc(b.n):''}</small></button><div class="cells" data-open="${esc(id)}">${cells}</div>`;
 }
 /* the whole list in each store, always for the amount in the usual pack, so the stores can be compared */
