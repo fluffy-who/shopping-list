@@ -5,9 +5,9 @@ const CAM='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3
 const dlg=(id,title,body,foot='')=>`<dialog id="${id}" aria-labelledby="${id}h"><div class="dh"><h2 id="${id}h">${title}</h2><button data-close aria-label="Close">${X}</button></div><div class="db" id="${id}b">${body}</div>${foot}</dialog>`;
 $('root').innerHTML=`<header><div class="wrap"><div class="hd"><div><h1>Shopping list</h1><p id="upd"></p></div></div>
 </div></header>
-<main class="wrap"><section class="tot" id="tot" aria-label="Total price of the list in each store"></section><div class="bar"><div class="seg" role="group" aria-label="Which items"><button id="v-buy"></button><button id="v-all"></button></div>
+<main class="wrap"><label class="ck cmp"><input type="checkbox" id="cmp">Compare with Coop and Famila</label><section class="tot" id="tot" aria-label="Total price of the list in each store"></section><div class="bar"><div class="seg" role="group" aria-label="Which items"><button id="v-buy"></button><button id="v-all"></button></div>
 <input type="search" id="q" placeholder="Search in Slovenian or English" aria-label="Search items" autocomplete="off">
-<div class="chips" id="chips" role="group" aria-label="Where to buy"></div><p class="hint">Spar prices include member card discounts. Coop and Famila prices are for everyone. Yellow is the best value for the amount you get, so a bigger pack can cost more and still win. “Check price” means it comes from another store’s flyer.</p><div class="sum" id="sum"></div></div><div id="list"></div></main>`
+<div class="chips" id="chips" role="group" aria-label="Where to buy"></div><p class="hint" id="hint"></p><div class="sum" id="sum"></div></div><div id="list"></div></main>`
 +dlg('dd','','')+'<div class="toast" id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>';
 
 const CATS=['Produce','Dairy and eggs','Meat and fish','Pantry','Chilled and frozen','Drinks','Household','Personal care','Other'],UNITS=['kg','L','piece','roll','wash','sheet','m'];
@@ -31,7 +31,7 @@ const said=(o,it)=>{const x=shown(o,it);return eur(x.v)+(x.t==='per kg'?' ':' fo
 
 const BAKED=JSON.parse($('data').textContent);
 let items=new Map(BAKED.items.map(i=>[i.id,i])),stores=BAKED.stores;
-const mine=ls('mine')||{done:{},on:{}},ui=Object.assign({view:'buy',f:'any',q:''},ls('ui')||{},{q:''});
+const mine=ls('mine')||{done:{},on:{}},ui=Object.assign({view:'buy',f:'any',q:'',cmp:false},ls('ui')||{},{q:''});
 const keep=()=>ls('mine',mine);
 const isOn=(id,it)=>mine.on[id]??!!it.on;
 
@@ -54,27 +54,32 @@ const when=o=>{const e=o.e;return o.old?'old, ended '+day(e.until):e.src==='flye
 const long=o=>{const e=o.e,en=e.until?(e.until<today()?(e.after?' The offer has ended.':' It ended on '+day(e.until)+'.'):' Valid until '+day(e.until)+'.'):'';
   return (e.src==='online'?'Online store, '+day(e.d)+'.':e.src==='web'?'Found online on '+day(e.d)+'.':e.src==='receipt'?'From a receipt, '+day(e.d)+'.':e.src==='tag'?'Seen in the store on '+day(e.d)+'.':e.src==='other'?'From the flyer of another store in the chain, so check it in the store.':'From the flyer for this store.')+en};
 
+/* without the comparison only Spar is shown. A Spar price is orange when another store has a current price that is better for the same amount */
+const HINT={"on": "Spar prices include member card discounts. Coop and Famila prices are for everyone. Yellow is the best value for the amount you get, so a bigger pack can cost more and still win. “Check price” means it comes from another store’s flyer.", "off": "Spar prices include member card discounts. Tap a price to see all stores."};
+const elsewhere=l=>{const s=l.c.spar;return !!s&&stores.some(t=>{const o=l.c[t.id];return t.id!=='spar'&&o&&!o.old&&rd(o.u)<rd(s.u)})};
+
 /* list */
 const rows=new Map();
 function rowHTML(id,it,l){
   const buy=ui.view==='buy',t=it.word||it.name,on=isOn(id,it),b=l.best;
   const left=buy?`<label class="tick"><input type="checkbox" id="t-${esc(id)}" data-tick="${esc(id)}" ${mine.done[id]?'checked':''} aria-label="Bought ${esc(t)}"></label>`
    :`<button class="plus" id="t-${esc(id)}" data-buy="${esc(id)}" aria-pressed="${on}" aria-label="${on?'Take off':'Put on'} the list: ${esc(t)}"><svg class="i" viewBox="0 0 24 24"><path d="${on?'M4 12l6 6L20 6':'M12 5v14M5 12h14'}"/></svg></button>`;
-  const cells=stores.filter((s,i)=>i<3||l.c[s.id]).map(s=>{const o=l.c[s.id];return `<div class="c${o&&l.n>1&&rd(o.u)===rd(b.u)?' best':''}">${esc(s.name)}<b>${o?eur(shown(o,it).v):'–'}</b>${o?`<span>${esc(shown(o,it).t)}</span>`:''}${esc(o?when(o):'no price')}</div>`}).join('');
-  return `${left}<button class="nm" id="n-${esc(id)}" data-open="${esc(id)}">${esc(t)}${(it.qty||1)>1?' × '+esc(it.qty):''}<small>${it.word?esc(it.name)+'<br>':''}${b&&l.n>1&&b.st.id!=='spar'?esc(b.st.name)+': '+esc(b.n):''}</small></button><div class="cells" data-open="${esc(id)}">${cells}</div>`;
+  const sp=l.c.spar,hi=elsewhere(l),cells=!ui.cmp?`<div class="c${hi?' hi':''}"><b>${sp?eur(shown(sp,it).v):'–'}</b>${sp?`<span>${esc(shown(sp,it).t)}</span>`:''}${esc(sp?when(sp):'no Spar price')}${hi?'<i class="sr">, cheaper elsewhere</i>':''}</div>`:stores.filter((s,i)=>i<3||l.c[s.id]).map(s=>{const o=l.c[s.id];return `<div class="c${o&&l.n>1&&rd(o.u)===rd(b.u)?' best':''}">${esc(s.name)}<b>${o?eur(shown(o,it).v):'–'}</b>${o?`<span>${esc(shown(o,it).t)}</span>`:''}${esc(o?when(o):'no price')}</div>`}).join('');
+  return `${left}<button class="nm" id="n-${esc(id)}" data-open="${esc(id)}">${esc(t)}${(it.qty||1)>1?' × '+esc(it.qty):''}<small>${it.word?esc(it.name)+'<br>':''}${ui.cmp&&b&&l.n>1&&b.st.id!=='spar'?esc(b.st.name)+': '+esc(b.n):''}</small></button><div class="cells" data-open="${esc(id)}">${cells}</div>`;
 }
 /* the whole list in each store, always for the amount in the usual pack, so the stores can be compared */
 function totals(all){
   const on=all.filter(x=>isOn(x.id,x.it));
   $('tot').hidden=!on.length;
-  const h=`<h2>Your whole list</h2><div class="ts">${stores.map(s=>{let t=0,n=0,old=0,d=0;
+  const h=`<h2>Your whole list</h2><div class="ts">${stores.filter(s=>ui.cmp||s.id==='spar').map(s=>{let t=0,n=0,old=0,d=0;
     for(const {it,l} of on){const o=l.c[s.id];if(!o)continue;const k=refSize(it)*(it.qty||1);t+=o.u*k;n++;if(o.old)old++;if(l.c.spar)d+=(o.u-l.c.spar.u)*k}
     const miss=on.length-n;
-    return `<div class="t"><h3>${esc(s.name)}</h3><b>${n?eur(t):'–'}</b><p>${n} of ${on.length} items</p><p class="ms">${miss?miss+' missing':'Nothing missing'}</p>${old?`<p>${old} old price${old>1?'s':''}</p>`:''}${s.id!=='spar'&&n?`<p class="df">${Math.abs(d)<.5?'Same as Spar':eur(Math.abs(d))+(d<0?' less':' more')+' than Spar'} for the same items</p>`:''}</div>`}).join('')}</div><p class="hint">A store with many missing items has a lower total. Totals count the amount in the usual Spar pack, in every store.</p>`;
+    return `<div class="t"><h3>${esc(s.name)}</h3><b>${n?eur(t):'–'}</b><p>${n} of ${on.length} items</p><p class="ms">${miss?miss+' missing':'Nothing missing'}</p>${old?`<p>${old} old price${old>1?'s':''}</p>`:''}${s.id!=='spar'&&n?`<p class="df">${Math.abs(d)<.5?'Same as Spar':eur(Math.abs(d))+(d<0?' less':' more')+' than Spar'} for the same items</p>`:''}</div>`}).join('')}</div>${ui.cmp?'<p class="hint">A store with many missing items has a lower total. Totals count the amount in the usual Spar pack, in every store.</p>':''}`;
   if($('tot')._h!==h){$('tot')._h=h;$('tot').innerHTML=h}
 }
 function render(){
   const all=[...items].map(([id,it])=>({id,it,l:look(it)})),view=ui.view==='buy'?all.filter(x=>isOn(x.id,x.it)):all;
+  const uf=ui.cmp?ui.f:'any';$('cmp').checked=!!ui.cmp;$('hint').textContent=ui.cmp?HINT.on:HINT.off;$('chips').hidden=!ui.cmp;$('list').classList.toggle('one',!ui.cmp);
   totals(all);
   $('v-buy').textContent=`To buy (${all.filter(x=>isOn(x.id,x.it)&&!mine.done[x.id]).length})`;$('v-all').textContent=`All items (${all.length})`;
   $('v-buy').setAttribute('aria-pressed',ui.view==='buy');$('v-all').setAttribute('aria-pressed',ui.view==='all');
@@ -84,16 +89,17 @@ function render(){
   if(ui.f!=='any'&&!stores.some(s=>s.id===ui.f))ui.f='any';
   const ch=[['any','Any store'],...stores.filter(s=>cnt[s.id]||ui.f===s.id).map(s=>[s.id,`Best at ${s.name} (${cnt[s.id]||0})`])],sig=JSON.stringify([ch,ui.f]);
   if($('chips').dataset.s!==sig){const foc=document.activeElement?.dataset?.f;$('chips').dataset.s=sig;$('chips').innerHTML=ch.map(([k,t])=>`<button data-f="${esc(k)}" aria-pressed="${ui.f===k}">${esc(t)}</button>`).join('');if(foc)$('chips').querySelector(`[data-f="${CSS.escape(foc)}"]`)?.focus()}
-  const nq=norm(ui.q).trim(),show=view.filter(x=>(ui.f==='any'||at(x)===ui.f)&&(!nq||norm([x.it.name,x.it.word,...Object.values(x.it.prices||{}).map(p=>p?.n)].join(' ')).includes(nq)));
+  const nq=norm(ui.q).trim(),show=view.filter(x=>(uf==='any'||at(x)===uf)&&(!nq||norm([x.it.name,x.it.word,...Object.values(x.it.prices||{}).map(p=>p?.n)].join(' ')).includes(nq)));
   const save=view.filter(x=>!mine.done[x.id]).reduce((a,x)=>a+x.l.save,0),done=view.filter(x=>mine.done[x.id]);
-  $('sum').innerHTML=ui.view!=='buy'?'':(save>=.5&&!nq?`<span>Buying at the cheapest store saves about <strong>${eur(save)}</strong> compared with Spar.</span>`:'<span></span>')+(done.length?`<button class="quiet" id="untick">Untick all (${done.length})</button>`:'');
+  const hi=show.filter(x=>!mine.done[x.id]&&elsewhere(x.l)).length,guide=hi?`<span><i class="sw"></i>${hi===1?'1 orange price is':hi+' orange prices are'} cheaper at Coop or Famila.</span>`:'<span></span>';
+  $('sum').innerHTML=!ui.cmp?guide+(ui.view==='buy'&&done.length?`<button class="quiet" id="untick">Untick all (${done.length})</button>`:''):ui.view!=='buy'?'':(save>=.5&&!nq?`<span>Buying at the cheapest store saves about <strong>${eur(save)}</strong> compared with Spar.</span>`:'<span></span>')+(done.length?`<button class="quiet" id="untick">Untick all (${done.length})</button>`:'');
   const by=(a,b)=>(a.it.word||a.it.name).localeCompare(b.it.word||b.it.name,'sl'),groups=[],open=show.filter(x=>ui.view==='all'||!mine.done[x.id]);
   for(const c of CATS){const g=open.filter(x=>(CATS.includes(x.it.cat)?x.it.cat:'Other')===c).sort(by);if(g.length)groups.push([c,g])}
   if(ui.view==='buy'){const g=show.filter(x=>mine.done[x.id]).sort(by);if(g.length)groups.push(['Bought',g])}
   const L=$('list'),want=[],foc=document.activeElement?.id;
   for(const [t,g] of groups){let h=rows.get('h:'+t);if(!h){h=document.createElement('h2');h.textContent=t;rows.set('h:'+t,h)}want.push(h);
     for(const x of g){const html=rowHTML(x.id,x.it,x.l);let r=rows.get(x.id);if(!r){r=document.createElement('div');rows.set(x.id,r)}const c='row'+(ui.view==='buy'&&mine.done[x.id]?' done':'');if(r.className!==c)r.className=c;if(r._h!==html){r._h=html;r.innerHTML=html}want.push(r)}}
-  if(!want.length){const m=rows.get('msg')||document.createElement('div');rows.set('msg',m);m.className='msg';m.innerHTML=nq||ui.f!=='any'?'<h2>Nothing matches</h2><p>Try another word, or choose Any store.</p>':ui.view==='buy'?'<h2>Nothing left to buy</h2><p>Open All items and tap the plus next to what you need.</p>':'<h2>The list is empty</h2><p>Come back later.</p>';want.push(m)}
+  if(!want.length){const m=rows.get('msg')||document.createElement('div');rows.set('msg',m);m.className='msg';m.innerHTML=nq||uf!=='any'?'<h2>Nothing matches</h2><p>Try another word, or choose Any store.</p>':ui.view==='buy'?'<h2>Nothing left to buy</h2><p>Open All items and tap the plus next to what you need.</p>':'<h2>The list is empty</h2><p>Come back later.</p>';want.push(m)}
   let p=L.firstChild;for(const w of want){if(p===w)p=p.nextSibling;else L.insertBefore(w,p)}while(p){const n=p.nextSibling;p.remove();p=n}
   if(foc&&document.activeElement?.id!==foc&&!document.querySelector('dialog[open]'))$(foc)?.focus({preventScroll:true});
   if(openId&&$('dd').open)detail(openId);
@@ -126,8 +132,8 @@ $('ddb').onclick=e=>{const t=e.target.closest('button');if(!t)return;const id=op
 /* events */
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{if(d.contains($('toast')))document.body.append($('toast'))}));
-const setUi=o=>{Object.assign(ui,o);ls('ui',{view:ui.view,f:ui.f});render()};
-$('v-buy').onclick=()=>setUi({view:'buy'});$('v-all').onclick=()=>setUi({view:'all'});$('q').oninput=e=>{ui.q=e.target.value;render()};
+const setUi=o=>{Object.assign(ui,o);ls('ui',{view:ui.view,f:ui.f,cmp:ui.cmp});render()};
+$('cmp').onchange=e=>setUi({cmp:e.target.checked});$('v-buy').onclick=()=>setUi({view:'buy'});$('v-all').onclick=()=>setUi({view:'all'});$('q').oninput=e=>{ui.q=e.target.value;render()};
 $('chips').onclick=e=>{const f=e.target.dataset.f;if(f)setUi({f})};
 $('sum').onclick=e=>{if(e.target.id==='untick'){const was={...mine.done};mine.done={};keep();render();toast('Everything is unticked',()=>{mine.done=was;keep();render()})}};
 $('list').onclick=e=>{const b=e.target.closest('button,[data-open]');if(!b)return;const d=b.dataset;if(d.open)detail(d.open);else if(d.buy){const it=items.get(d.buy);{mine.on[d.buy]=!isOn(d.buy,it);delete mine.done[d.buy];keep();render()}}};
