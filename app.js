@@ -1,0 +1,124 @@
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const X='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const CAM='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg>';
+const dlg=(id,title,body,foot='')=>`<dialog id="${id}" aria-labelledby="${id}h"><div class="dh"><h2 id="${id}h">${title}</h2><button data-close aria-label="Close">${X}</button></div><div class="db" id="${id}b">${body}</div>${foot}</dialog>`;
+$('root').innerHTML=`<header><div class="wrap"><div class="hd"><div><h1>Shopping list</h1><p id="upd"></p></div></div>
+</div></header>
+<main class="wrap"><div class="bar"><div class="seg" role="group" aria-label="Which items"><button id="v-buy"></button><button id="v-all"></button></div>
+<input type="search" id="q" placeholder="Search in Slovenian or English" aria-label="Search items" autocomplete="off">
+<div class="chips" id="chips" role="group" aria-label="Where to buy"></div><p class="hint">Spar prices include member card discounts. Coop and Famila prices are for everyone. The cheapest is yellow. “Check price” means it comes from another store’s flyer.</p><div class="sum" id="sum"></div></div><div id="list"></div></main>`
++dlg('dd','','')+'<div class="toast" id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>';
+
+const CATS=['Produce','Dairy and eggs','Meat and fish','Pantry','Chilled and frozen','Drinks','Household','Personal care','Other'],UNITS=['kg','L','piece','roll','wash','sheet','m'];
+const SIZES={kg:[['g',.001],['kg',1]],L:[['ml',.001],['cl',.01],['L',1]]};
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d');
+const num=v=>{const n=parseFloat(String(v??'').replace(/[€\s]/g,'').replace(',','.'));return isFinite(n)&&n>0?n:null};
+const eur=n=>'€'+n.toFixed(2),eu=n=>'€'+n.toFixed(n<.1?3:2),rd=n=>+n.toFixed(n<.1?3:2),r3=n=>+n.toFixed(3);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const day=s=>{const [y,m,d]=String(s||'').split('-').map(Number);return y?d+' '+MON[m-1]+(y!==new Date().getFullYear()?' '+y:''):''};
+const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem('pc2-'+k));localStorage.setItem('pc2-'+k,JSON.stringify(v))}catch{return null}};
+const copy=o=>JSON.parse(JSON.stringify(o));
+const per=u=>'per '+u;
+const sizeText=(s,u)=>u==='kg'?(s<1?r3(s*1000)+' g':r3(s)+' kg'):u==='L'?(s<1?r3(s*1000)+' ml':r3(s)+' L'):r3(s)+' '+u+(s===1||u==='m'?'':u==='wash'?'es':'s');
+
+const BAKED=JSON.parse($('data').textContent);
+let items=new Map(BAKED.items.map(i=>[i.id,i])),stores=BAKED.stores;
+const mine=ls('mine')||{done:{},on:{}},ui=Object.assign({view:'buy',f:'any',q:''},ls('ui')||{},{q:''});
+const keep=()=>ls('mine',mine);
+const isOn=(id,it)=>mine.on[id]??!!it.on;
+
+/* prices */
+function eff(it,st){
+  const e=it.prices?.[st.id];if(!e)return null;
+  const past=!!(e.until&&e.until<today());
+  let o=e.p&&e.s?{p:e.p,s:e.s,n:e.n,e,old:past,mem:false}:null;
+  if(o&&past&&e.after)o={...o,p:e.after,old:false};
+  const m=e.member;
+  if(st.card&&m?.p&&m.s&&!past&&(!o||m.p/m.s<o.p/o.s))o={p:m.p,s:m.s,n:m.n||e.n,e,old:false,mem:true};
+  if(!o)return null;o.u=o.p/o.s;return o;
+}
+function look(it){
+  let best=null,n=0;const c={};
+  for(const s of stores){const o=eff(it,s);if(!o)continue;n++;c[s.id]=o;if(!best||rd(o.u)<rd(best.u))best={...o,st:s}}
+  const sp=c.spar;return {c,best,n,save:best&&sp&&best.st.id!=='spar'?(sp.u-best.u)*sp.s*(it.qty||1):0};
+}
+const when=o=>{const e=o.e;return o.old?'old, ended '+day(e.until):e.src==='flyer'||e.src==='other'||e.src==='own'?(e.src==='other'?'check price':'until '+day(e.until)):day(e.d)};
+const long=o=>{const e=o.e,en=e.until?(e.until<today()?(e.after?' The offer has ended.':' It ended on '+day(e.until)+'.'):' Valid until '+day(e.until)+'.'):'';
+  return (e.src==='online'?'Online store, '+day(e.d)+'.':e.src==='web'?'Found online on '+day(e.d)+'.':e.src==='receipt'?'From a receipt, '+day(e.d)+'.':e.src==='tag'?'Seen in the store on '+day(e.d)+'.':e.src==='other'?'From the flyer of another store in the chain, so check it in the store.':'From the flyer for this store.')+en};
+
+/* list */
+const rows=new Map();
+function rowHTML(id,it,l){
+  const buy=ui.view==='buy',t=it.word||it.name,on=isOn(id,it),b=l.best;
+  const left=buy?`<label class="tick"><input type="checkbox" id="t-${esc(id)}" data-tick="${esc(id)}" ${mine.done[id]?'checked':''} aria-label="Bought ${esc(t)}"></label>`
+   :`<button class="plus" id="t-${esc(id)}" data-buy="${esc(id)}" aria-pressed="${on}" aria-label="${on?'Take off':'Put on'} the list: ${esc(t)}"><svg class="i" viewBox="0 0 24 24"><path d="${on?'M4 12l6 6L20 6':'M12 5v14M5 12h14'}"/></svg></button>`;
+  const cells=stores.filter((s,i)=>i<3||l.c[s.id]).map(s=>{const o=l.c[s.id];return `<div class="c${o&&l.n>1&&rd(o.u)===rd(b.u)?' best':''}">${esc(s.name)}<b>${o?eu(o.u):'–'}</b>${esc(o?when(o):'no price')}</div>`}).join('');
+  return `${left}<button class="nm" id="n-${esc(id)}" data-open="${esc(id)}">${esc(t)}${(it.qty||1)>1?' × '+esc(it.qty):''}<small>${it.word?esc(it.name)+'<br>':''}Prices ${esc(per(it.unit))}${b&&l.n>1&&b.st.id!=='spar'?'. '+esc(b.st.name)+': '+esc(b.n):''}</small></button><div class="cells" data-open="${esc(id)}">${cells}</div>`;
+}
+function render(){
+  const all=[...items].map(([id,it])=>({id,it,l:look(it)})),view=ui.view==='buy'?all.filter(x=>isOn(x.id,x.it)):all;
+  $('v-buy').textContent=`To buy (${all.filter(x=>isOn(x.id,x.it)&&!mine.done[x.id]).length})`;$('v-all').textContent=`All items (${all.length})`;
+  $('v-buy').setAttribute('aria-pressed',ui.view==='buy');$('v-all').setAttribute('aria-pressed',ui.view==='all');
+  const newest=all.reduce((m,x)=>{for(const e of Object.values(x.it.prices||{}))if(e?.d>m)m=e.d;return m},'');
+  $('upd').textContent=newest?'Prices last updated '+day(newest):'';
+  const at=x=>x.l.best?.st.id||'none',cnt={};for(const x of view)if(ui.view==='all'||!mine.done[x.id])cnt[at(x)]=(cnt[at(x)]||0)+1;
+  if(ui.f!=='any'&&!stores.some(s=>s.id===ui.f))ui.f='any';
+  const ch=[['any','Any store'],...stores.filter(s=>cnt[s.id]||ui.f===s.id).map(s=>[s.id,`Best at ${s.name} (${cnt[s.id]||0})`])],sig=JSON.stringify([ch,ui.f]);
+  if($('chips').dataset.s!==sig){const foc=document.activeElement?.dataset?.f;$('chips').dataset.s=sig;$('chips').innerHTML=ch.map(([k,t])=>`<button data-f="${esc(k)}" aria-pressed="${ui.f===k}">${esc(t)}</button>`).join('');if(foc)$('chips').querySelector(`[data-f="${CSS.escape(foc)}"]`)?.focus()}
+  const nq=norm(ui.q).trim(),show=view.filter(x=>(ui.f==='any'||at(x)===ui.f)&&(!nq||norm([x.it.name,x.it.word,...Object.values(x.it.prices||{}).map(p=>p?.n)].join(' ')).includes(nq)));
+  const save=view.filter(x=>!mine.done[x.id]).reduce((a,x)=>a+x.l.save,0),done=view.filter(x=>mine.done[x.id]);
+  $('sum').innerHTML=ui.view!=='buy'?'':(save>=.5&&!nq?`<span>Buying at the cheapest store saves about <strong>${eur(save)}</strong> compared with Spar.</span>`:'<span></span>')+(done.length?`<button class="quiet" id="untick">Untick all (${done.length})</button>`:'');
+  const by=(a,b)=>(a.it.word||a.it.name).localeCompare(b.it.word||b.it.name,'sl'),groups=[],open=show.filter(x=>ui.view==='all'||!mine.done[x.id]);
+  for(const c of CATS){const g=open.filter(x=>(CATS.includes(x.it.cat)?x.it.cat:'Other')===c).sort(by);if(g.length)groups.push([c,g])}
+  if(ui.view==='buy'){const g=show.filter(x=>mine.done[x.id]).sort(by);if(g.length)groups.push(['Bought',g])}
+  const L=$('list'),want=[],foc=document.activeElement?.id;
+  for(const [t,g] of groups){let h=rows.get('h:'+t);if(!h){h=document.createElement('h2');h.textContent=t;rows.set('h:'+t,h)}want.push(h);
+    for(const x of g){const html=rowHTML(x.id,x.it,x.l);let r=rows.get(x.id);if(!r){r=document.createElement('div');rows.set(x.id,r)}const c='row'+(ui.view==='buy'&&mine.done[x.id]?' done':'');if(r.className!==c)r.className=c;if(r._h!==html){r._h=html;r.innerHTML=html}want.push(r)}}
+  if(!want.length){const m=rows.get('msg')||document.createElement('div');rows.set('msg',m);m.className='msg';m.innerHTML=nq||ui.f!=='any'?'<h2>Nothing matches</h2><p>Try another word, or choose Any store.</p>':ui.view==='buy'?'<h2>Nothing left to buy</h2><p>Open All items and tap the plus next to what you need.</p>':'<h2>The list is empty</h2><p>Come back later.</p>';want.push(m)}
+  let p=L.firstChild;for(const w of want){if(p===w)p=p.nextSibling;else L.insertBefore(w,p)}while(p){const n=p.nextSibling;p.remove();p=n}
+  if(foc&&document.activeElement?.id!==foc&&!document.querySelector('dialog[open]'))$(foc)?.focus({preventScroll:true});
+  if(openId&&$('dd').open)detail(openId);
+}
+
+/* saving */
+let undoFn=null,tt;
+function toast(t,fn){$('toast').firstElementChild.textContent=t;undoFn=fn||null;$('undo').hidden=!fn;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(hide,8000);([...document.querySelectorAll('dialog[open]')].pop()||document.body).append($('toast'))}
+function hide(){$('toast').hidden=true;document.body.append($('toast'))}
+$('undo').onclick=()=>{const f=undoFn;hide();f?.()};
+/* details */
+let openId=null;
+function detail(id){
+  const it=items.get(id);if(!it){$('dd').close();return}openId=id;const l=look(it);$('ddh').textContent=it.word||it.name;
+  const spl=it.link&&/^https:\/\//.test(it.link);
+  const h=`<p>${esc(it.name)}</p><div class="acts"><button data-a="on">${isOn(id,it)?'Take off my list':'Put on my list'}</button></div>
+  ${stores.map(s=>{const o=l.c[s.id],e=it.prices?.[s.id],m=e?.member;
+    const mt=m?.p&&!o?.mem?`<p class="w">With the member card: ${esc(m.n&&m.n!==e.n?m.n+', ':'')}${eur(m.p)}${m.s?' ('+eu(m.p/m.s)+' '+esc(per(it.unit))+')':''}${e.until?', until '+esc(day(e.until)):''}.</p>`:'';
+    if(!o&&!mt)return '';
+    return `<div class="sp${o&&l.n>1&&l.best.st.id===s.id?' best':''}"><div><h3>${esc(s.name)}</h3><p>${esc(o?.n||'No price yet')}</p></div><div>${o?`<div class="num">${eu(o.u)}</div><p class="r">${esc(per(it.unit))}</p>`:''}</div>${o?`<p class="w">${eur(o.p)} for ${esc(sizeText(o.s,it.unit))}${o.mem?' with the card':''}. ${esc(long(o))}</p>`:''}${mt}${s.id==='spar'&&spl?`<p class="w"><a href="${esc(it.link)}" target="_blank" rel="noopener">Open it in Spar’s online store</a></p>`:''}</div>`}).join('')}
+`;
+  const b=$('ddb');if(b._h!==h){const t=$('dd').scrollTop;b._h=h;b.innerHTML=h;$('dd').scrollTop=t}
+  if(!$('dd').open){$('dd').showModal();$('dd').scrollTop=0}
+}
+$('dd').addEventListener('close',()=>{openId=null});
+$('ddb').onclick=e=>{const t=e.target.closest('button');if(!t)return;const id=openId,it=items.get(id),a=t.dataset.a,s=t.dataset.s;
+  if(a==='on'){{mine.on[id]=!isOn(id,it);delete mine.done[id];keep();render()}}
+
+};
+/* events */
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{if(d.contains($('toast')))document.body.append($('toast'))}));
+const setUi=o=>{Object.assign(ui,o);ls('ui',{view:ui.view,f:ui.f});render()};
+$('v-buy').onclick=()=>setUi({view:'buy'});$('v-all').onclick=()=>setUi({view:'all'});$('q').oninput=e=>{ui.q=e.target.value;render()};
+$('chips').onclick=e=>{const f=e.target.dataset.f;if(f)setUi({f})};
+$('sum').onclick=e=>{if(e.target.id==='untick'){const was={...mine.done};mine.done={};keep();render();toast('Everything is unticked',()=>{mine.done=was;keep();render()})}};
+$('list').onclick=e=>{const b=e.target.closest('button,[data-open]');if(!b)return;const d=b.dataset;if(d.open)detail(d.open);else if(d.buy){const it=items.get(d.buy);{mine.on[d.buy]=!isOn(d.buy,it);delete mine.done[d.buy];keep();render()}}};
+$('list').onchange=e=>{const id=e.target.dataset.tick;if(id){if(e.target.checked)mine.done[id]=1;else delete mine.done[id];keep();render()}};
+
+/* start, then look for newer prices every minute and when the page is opened again */
+render();
+let last=$('data').textContent;
+async function refresh(){try{const r=await fetch('list.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();if(t===last)return;const d=JSON.parse(t);if(!Array.isArray(d.items))return;last=t;items=new Map(d.items.map(i=>[i.id,i]));stores=d.stores;render()}catch{}}
+setInterval(()=>document.hidden||refresh(),60000);document.addEventListener('visibilitychange',()=>document.hidden||refresh());
+}

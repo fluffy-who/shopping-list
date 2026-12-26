@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shopping list</title>
+<meta name="description" content="Tick off your groceries and see where each one is cheapest: Spar, Coop or Famila.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c5a37">
+<meta property="og:title" content="Shopping list">
+<meta property="og:description" content="Tick off your groceries and see where each one is cheapest: Spar, Coop or Famila.">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Barlow:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="root"><p style="padding:24px">Loading the list…</p></div>
+<script type="application/json" id="data"></script>
+<script>
+fetch('list.json?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{JSON.parse(t);document.getElementById('data').textContent=t;const s=document.createElement('script');s.src='app.js';document.body.append(s)}).catch(()=>{document.querySelector('#root p').textContent='The list could not load. Check your connection and reload the page.'});
+</script>
+</body>
+</html>

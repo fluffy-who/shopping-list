@@ -1,0 +1,1 @@
+{"name": "Shopping list", "short_name": "Shopping", "start_url": "./", "display": "standalone", "background_color": "#ffffff", "theme_color": "#0c5a37", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}
