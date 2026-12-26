@@ -42,8 +42,10 @@ if(!mine.list&&(Object.keys(mine.on||{}).length||Object.keys(mine.done).length))
 delete mine.on;delete mine.was;keep();
 
 /* prices */
+/* a flyer price can keep the online store price underneath (next). It takes over when the offer ends */
+const live=e=>e?.next?.p&&e.until&&e.until<today()?e.next:e;
 function eff(it,st){
-  const e=it.prices?.[st.id];if(!e)return null;
+  const e=live(it.prices?.[st.id]);if(!e)return null;
   const past=!!(e.until&&e.until<today());
   let o=e.p&&e.s?{p:e.p,s:e.s,n:e.n,e,old:past,mem:false}:null;
   if(o&&past&&e.after)o={...o,p:e.after,old:false};
