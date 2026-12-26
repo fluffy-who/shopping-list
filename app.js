@@ -56,12 +56,12 @@ function look(it){
   for(const s of stores){const o=eff(it,s);if(!o)continue;n++;c[s.id]=o;if(!best||rd(o.u)<rd(best.u))best={...o,st:s}}
   const sp=c.spar;return {c,best,n,save:best&&sp&&best.st.id!=='spar'?(sp.u-best.u)*sp.s*(it.qty||1):0};
 }
-const when=o=>{const e=o.e;return o.old?'old, ended '+day(e.until):e.src==='flyer'||e.src==='other'||e.src==='own'?(e.src==='other'?'check price':'until '+day(e.until)):day(e.d)};
+const when=o=>{const e=o.e;return o.old?'old, ended '+day(e.until):e.src==='flyer'||e.src==='other'||e.src==='own'||e.src==='shop'?(e.src==='other'||e.src==='shop'?'check price':'until '+day(e.until)):day(e.d)};
 const long=o=>{const e=o.e,en=e.until?(e.until<today()?(e.after?' The offer has ended.':' It ended on '+day(e.until)+'.'):' Valid until '+day(e.until)+'.'):'';
-  return (e.src==='online'?'Online store, '+day(e.d)+'.':e.src==='web'?'Found online on '+day(e.d)+'.':e.src==='receipt'?'From a receipt, '+day(e.d)+'.':e.src==='tag'?'Seen in the store on '+day(e.d)+'.':e.src==='other'?'From the flyer of another store in the chain, so check it in the store.':'From the flyer for this store.')+en};
+  return (e.src==='online'?'Online store, '+day(e.d)+'.':e.src==='web'?'Found online on '+day(e.d)+'.':e.src==='receipt'?'From a receipt, '+day(e.d)+'.':e.src==='tag'?'Seen in the store on '+day(e.d)+'.':e.src==='shop'?'From Famila’s online store in Mestre on '+day(e.d)+', so check it in the store.':e.src==='other'?'From the flyer of another store in the chain, so check it in the store.':'From the flyer for this store.')+en};
 
 /* without the comparison only Spar is shown. A Spar price is orange when another store has a current price that is better for the same amount */
-const HINT={"on": "Spar prices include member card discounts. Coop and Famila prices are for everyone. Yellow is the best value for the amount you get, so a bigger pack can cost more and still win. “Check price” means it comes from another store’s flyer.", "off": "Spar prices include member card discounts. Tap a price to see all stores."};
+const HINT={"on": "Spar prices include member card discounts. Coop and Famila prices are for everyone. Yellow is the best value for the amount you get, so a bigger pack can cost more and still win. “Check price” means it comes from another store’s flyer or online store.", "off": "Spar prices include member card discounts. Tap a price to see all stores."};
 const elsewhere=l=>{const s=l.c.spar;return !!s&&stores.some(t=>{const o=l.c[t.id];return t.id!=='spar'&&o&&!o.old&&rd(o.u)<rd(s.u)})};
 
 /* list */
