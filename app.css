@@ -89,3 +89,5 @@ ol{margin:0;padding-inline-start:22px}li+li{margin-top:6px}
 .c{position:relative}.c.hi,.sw{background:light-dark(#ffd9bf,#5a2b10);color:light-dark(#5c2300,#ffd9bf)}
 .sw{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-2px;margin-inline-end:7px}
 #list.one .row{grid-template-columns:44px minmax(0,1fr) 112px}#list.one .cells{grid-column:3;grid-template-columns:minmax(0,1fr)}#list.one .c{text-align:end}
+.sum .acts{gap:0 4px;margin-inline-start:auto}.msg button{margin-top:16px}
+.mineis{padding-top:26px}.mineis .quiet{padding-inline:0;display:block}
