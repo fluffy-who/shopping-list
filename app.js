@@ -10,7 +10,7 @@ $('root').innerHTML=`<header><div class="wrap"><div class="hd"><div><h1>Shopping
 <div class="chips" id="chips" role="group" aria-label="Where to buy"></div><p class="hint" id="hint"></p><div class="sum" id="sum"></div></div><div id="list"></div><p class="hint mineis" id="mineis"></p></main>`
 +dlg('dd','','')+'<div class="toast" id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>';
 
-const CATS=['Produce','Dairy and eggs','Meat and fish','Pantry','Chilled and frozen','Drinks','Household','Personal care','Other'],UNITS=['kg','L','piece','roll','wash','sheet','m'];
+const CATS=['Produce','Dairy and eggs','Meat and fish','Pasta','Pantry','Chilled and frozen','Drinks','Household','Personal care','Other'],UNITS=['kg','L','piece','roll','wash','sheet','m'];
 const SIZES={kg:[['g',.001],['kg',1]],L:[['ml',.001],['cl',.01],['L',1]]};
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d');
 const num=v=>{const n=parseFloat(String(v??'').replace(/[€\s]/g,'').replace(',','.'));return isFinite(n)&&n>0?n:null};
