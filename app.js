@@ -67,7 +67,7 @@ const elsewhere=l=>{const s=l.c.spar;return !!s&&stores.some(t=>{const o=l.c[t.i
 /* list */
 const rows=new Map();
 function rowHTML(id,it,l){
-  const buy=ui.view==='buy',t=it.word||it.name,on=isOn(id,it),b=l.best;
+  const on=isOn(id,it),buy=ui.view==='buy'&&on,t=it.word||it.name,b=l.best;
   const left=buy?`<label class="tick"><input type="checkbox" id="t-${esc(id)}" data-tick="${esc(id)}" ${mine.done[id]?'checked':''} aria-label="Bought ${esc(t)}"></label>`
    :`<button class="plus" id="t-${esc(id)}" data-buy="${esc(id)}" aria-pressed="${on}" aria-label="${on?'Take off':'Put on'} the list: ${esc(t)}"><svg class="i" viewBox="0 0 24 24"><path d="${on?'M4 12l6 6L20 6':'M12 5v14M5 12h14'}"/></svg></button>`;
   const sp=l.c.spar,hi=elsewhere(l),cells=!ui.cmp?`<div class="c${hi?' hi':''}"><b>${sp?eur(shown(sp,it).v):'–'}</b>${sp?`<span>${esc(shown(sp,it).t)}</span>`:''}${esc(sp?when(sp):'no Spar price')}${hi?'<i class="sr">, cheaper elsewhere</i>':''}</div>`:stores.filter((s,i)=>i<3||l.c[s.id]).map(s=>{const o=l.c[s.id];return `<div class="c${o&&l.n>1&&rd(o.u)===rd(b.u)?' best':''}">${esc(s.name)}<b>${o?eur(shown(o,it).v):'–'}</b>${o?`<span>${esc(shown(o,it).t)}</span>`:''}${esc(o?when(o):'no price')}</div>`}).join('');
@@ -95,7 +95,9 @@ function render(){
   if(ui.f!=='any'&&!stores.some(s=>s.id===ui.f))ui.f='any';
   const ch=[['any','Any store'],...stores.filter(s=>cnt[s.id]||ui.f===s.id).map(s=>[s.id,`Best at ${s.name} (${cnt[s.id]||0})`])],sig=JSON.stringify([ch,ui.f]);
   if($('chips').dataset.s!==sig){const foc=document.activeElement?.dataset?.f;$('chips').dataset.s=sig;$('chips').innerHTML=ch.map(([k,t])=>`<button data-f="${esc(k)}" aria-pressed="${ui.f===k}">${esc(t)}</button>`).join('');if(foc)$('chips').querySelector(`[data-f="${CSS.escape(foc)}"]`)?.focus()}
-  const nq=norm(ui.q).trim(),show=view.filter(x=>(uf==='any'||at(x)===uf)&&(!nq||norm([x.it.name,x.it.word,...Object.values(x.it.prices||{}).map(p=>p?.n)].join(' ')).includes(nq)));
+  /* every typed word must be somewhere in the names or in Spar's Slovenian product name. A search in To buy also finds what is not on the list yet */
+  const nq=norm(ui.q).trim(),words=nq.split(/\s+/),hit=x=>{if(!nq)return true;const t=norm([x.it.name,x.it.word,(x.it.link||'').split('/p/')[1]?.replace(/-/g,' '),...Object.values(x.it.prices||{}).map(p=>p?.n)].join(' '));return words.every(w=>t.includes(w))};
+  const show=view.filter(x=>(uf==='any'||at(x)===uf)&&hit(x)),more=nq&&ui.view==='buy'?all.filter(x=>!isOn(x.id,x.it)&&(uf==='any'||at(x)===uf)&&hit(x)):[];
   const save=view.filter(x=>!mine.done[x.id]).reduce((a,x)=>a+x.l.save,0),done=view.filter(x=>mine.done[x.id]);
   const hi=show.filter(x=>!mine.done[x.id]&&elsewhere(x.l)).length,guide=hi?`<span><i class="sw"></i>${hi===1?'1 orange price is':hi+' orange prices are'} cheaper at Coop or Famila.</span>`:'<span></span>';
   const btn=ui.view!=='buy'?'':(done.length?`<button class="quiet" id="untick">Untick all (${done.length})</button>`:'')+(view.length&&!nq&&uf==='any'?'<button class="quiet dang" id="clear">Clear list</button>':''),info=!ui.cmp?guide:ui.view==='buy'&&save>=.5&&!nq?`<span>Buying at the cheapest store saves about <strong>${eur(save)}</strong> compared with Spar.</span>`:'<span></span>';
@@ -103,9 +105,10 @@ function render(){
   const by=(a,b)=>(a.it.word||a.it.name).localeCompare(b.it.word||b.it.name,'sl'),groups=[],open=show.filter(x=>ui.view==='all'||!mine.done[x.id]);
   for(const c of CATS){const g=open.filter(x=>(CATS.includes(x.it.cat)?x.it.cat:'Other')===c).sort(by);if(g.length)groups.push([c,g])}
   if(ui.view==='buy'){const g=show.filter(x=>mine.done[x.id]).sort(by);if(g.length)groups.push(['Bought',g])}
+  if(more.length)groups.push(['Not on your list',more.sort(by)])
   const L=$('list'),want=[],foc=document.activeElement?.id;
   for(const [t,g] of groups){let h=rows.get('h:'+t);if(!h){h=document.createElement('h2');h.textContent=t;rows.set('h:'+t,h)}want.push(h);
-    for(const x of g){const html=rowHTML(x.id,x.it,x.l);let r=rows.get(x.id);if(!r){r=document.createElement('div');rows.set(x.id,r)}const c='row'+(ui.view==='buy'&&mine.done[x.id]?' done':'');if(r.className!==c)r.className=c;if(r._h!==html){r._h=html;r.innerHTML=html}want.push(r)}}
+    for(const x of g){const html=rowHTML(x.id,x.it,x.l);let r=rows.get(x.id);if(!r){r=document.createElement('div');rows.set(x.id,r)}const c='row'+(ui.view==='buy'&&mine.done[x.id]&&isOn(x.id,x.it)?' done':'');if(r.className!==c)r.className=c;if(r._h!==html){r._h=html;r.innerHTML=html}want.push(r)}}
   if(!want.length){const m=rows.get('msg')||document.createElement('div');rows.set('msg',m);m.className='msg';m.innerHTML=nq||uf!=='any'?'<h2>Nothing matches</h2><p>Try another word, or choose Any store.</p>':ui.view==='buy'?'<h2>Nothing left to buy</h2><p>Open All items and tap the plus next to what you need.</p>'+(back().length?'<button id="back">Put the last list back</button>':''):'<h2>The list is empty</h2><p>Come back later.</p>';want.push(m)}
   let p=L.firstChild;for(const w of want){if(p===w)p=p.nextSibling;else L.insertBefore(w,p)}while(p){const n=p.nextSibling;p.remove();p=n}
   if(foc&&document.activeElement?.id!==foc&&!document.querySelector('dialog[open]'))$(foc)?.focus({preventScroll:true});
