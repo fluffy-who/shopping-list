@@ -58,7 +58,7 @@ function look(it){
   for(const s of stores){const o=eff(it,s);if(!o)continue;c[s.id]=o;if(o.old)continue;n++;if(!best||rd(o.u)<rd(best.u))best={...o,st:s}}
   const sp=c.spar;return {c,best,n,save:best&&sp&&!sp.old&&best.st.id!=='spar'?(sp.u-best.u)*sp.s*(it.qty||1):0};
 }
-const when=o=>{const e=o.e;return o.old?'old, ended '+day(e.until):e.src==='flyer'||e.src==='other'||e.src==='own'||e.src==='shop'?(e.src==='other'||e.src==='shop'?'check price':'until '+day(e.until)):day(e.d)};
+const when=o=>{const e=o.e;return o.old?'old, ended '+day(e.until):e.src==='flyer'||e.src==='other'||e.src==='own'||e.src==='shop'?(e.until&&e.until<today()?'regular price':e.src==='other'||e.src==='shop'?'check price':'until '+day(e.until)):day(e.d)};
 const long=o=>{const e=o.e,en=e.until?(e.until<today()?(e.after?' The offer has ended.':' It ended on '+day(e.until)+'.'):' Valid until '+day(e.until)+'.'):'';
   return (e.src==='online'?'Online store, '+day(e.d)+'.':e.src==='web'?'Found online on '+day(e.d)+'.':e.src==='receipt'?'From a receipt, '+day(e.d)+'.':e.src==='tag'?'Seen in the store on '+day(e.d)+'.':e.src==='shop'?'From Famila’s online store in Mestre on '+day(e.d)+', so check it in the store.':e.src==='other'?'From the flyer of another store in the chain, so check it in the store.':'From the flyer for this store.')+en};
 
